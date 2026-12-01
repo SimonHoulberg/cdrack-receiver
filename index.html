@@ -47,9 +47,26 @@ function startPlayer() {
 
 window.onSpotifyWebPlaybackSDKReady = () => { sdkReady = true; startPlayer(); };
 
+async function diagnose() {  // spike: what Spotify's SDK needs from this browser
+  const out = { ua: navigator.userAgent, mse: !!window.MediaSource, eme: !!navigator.requestMediaKeySystemAccess };
+  for (const [name, type] of [["mp4a", 'audio/mp4; codecs="mp4a.40.2"'], ["flac", 'audio/mp4; codecs="flac"'],
+                              ["vorbis", 'audio/webm; codecs="vorbis"'], ["opus", 'audio/webm; codecs="opus"']]) {
+    out["mse_" + name] = window.MediaSource ? MediaSource.isTypeSupported(type) : false;
+    for (const rob of ["", "SW_SECURE_CRYPTO"]) {
+      try {
+        await navigator.requestMediaKeySystemAccess("com.widevine.alpha",
+          [{ initDataTypes: ["cenc"], audioCapabilities: [{ contentType: type, robustness: rob }] }]);
+        out["wv_" + name + "_" + (rob || "none")] = true;
+      } catch (e) { out["wv_" + name + "_" + (rob || "none")] = String(e.name || e); }
+    }
+  }
+  return out;
+}
+
 ctx.addCustomMessageListener(NS, ev => {
   const m = typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data;
   if (m.type === "token") { token = m.token; status("Got login"); startPlayer(); }
+  if (m.type === "diagnose") diagnose().then(d => say({ type: "diagnose", ...d }));
 });
 
 ctx.start({ disableIdleTimeout: true, skipPlayersLoad: true });
