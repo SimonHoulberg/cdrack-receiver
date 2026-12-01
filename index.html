@@ -76,6 +76,8 @@ class Cushion extends AudioWorkletProcessor {
     const L = outs[0][0], R = outs[0][1], n = L.length;
     if (this.filling && this.have() >= this.target * 2) { this.filling = false; this.port.postMessage({ playing: true, underruns: this.underruns }); }
     if (!this.filling && this.have() < n * 2) { this.filling = true; this.underruns++; this.port.postMessage({ underrun: this.underruns }); }
+    this.calls = (this.calls || 0) + 1; this.frames = (this.frames || 0) + (this.filling ? 0 : n);
+    if (this.calls % 750 === 0) this.port.postMessage({ stats: true, t: currentTime, frames: this.frames, have: this.have() / 2, n, ch: outs[0].length });
     if (this.filling) return true;
     for (let i = 0; i < n; i++) { L[i] = this.buf[this.r]; R[i] = this.buf[this.r + 1]; this.r = (this.r + 2) % this.buf.length; }
     return true;
@@ -91,11 +93,12 @@ async function pcmStream(url, bufferMs) {
   node.port.onmessage = e => {
     if (e.data.playing) { status("Playing the Pi's stream"); say({ type: "playing", ms: Math.round(performance.now() - t0), underruns: e.data.underruns }); }
     if (e.data.underrun) say({ type: "underrun", count: e.data.underrun });
+    if (e.data.stats) say({ type: "stats", ...e.data, received: got, wall: Math.round(performance.now() - t0) });
   };
   node.connect(ac.destination);
   await ac.resume();
   const reader = (await fetch(url)).body.getReader();
-  let skip = 44, carry = null;
+  let skip = 44, carry = null; window.got = 0;
   for (;;) {
     const { value, done } = await reader.read();
     if (done) break;
@@ -107,6 +110,7 @@ async function pcmStream(url, bufferMs) {
     const s = new Int16Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + even));
     const f = new Float32Array(s.length);
     for (let i = 0; i < s.length; i++) f[i] = s[i] / 32768;
+    got += f.length / 2;
     node.port.postMessage(f, [f.buffer]);
   }
 }
