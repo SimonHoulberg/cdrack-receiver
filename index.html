@@ -96,7 +96,8 @@ const DIM_MS = { paused: 10 * 60 * 1000, idle: 5 * 60 * 1000 };
 const $ = id => document.getElementById(id);
 const css = name => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
 const mmss = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
-let now = null, since = 0, dimTimer = null, shelf = null;
+const QUIET_DIM_MS = 60 * 1000, QUIET_CLOSE_MS = 10 * 60 * 1000;  // CDRack sends at least every 15 s
+let now = null, since = 0, dimTimer = null, shelf = null, heard = Date.now(), ctx = null;
 
 function setShelf(m) {
   // the strip is twice the size it shows (sharp on a 1080p TV): scale its pixel positions to the page
@@ -141,6 +142,7 @@ function tick() {  // the playing row's line and time, counted here between CDRa
 }
 
 function show(m) {
+  heard = Date.now();
   const prev = now && now.state, standing = s => s === "playing" || s === "paused";
   const albumChanged = !now || now.id !== m.id;
   now = m; since = Date.now();
@@ -169,15 +171,20 @@ function show(m) {
 }
 
 setInterval(tick, 500);
+setInterval(() => {  // CDRack went quiet (power cut, crash): dim, then close, so the TV never holds a still picture
+  const quiet = Date.now() - heard;
+  if (quiet > QUIET_DIM_MS) document.body.classList.add("dim");
+  if (quiet > QUIET_CLOSE_MS && ctx) ctx.stop();
+}, 5000);
 
 try {  // on the TV; in a plain browser (renders, tests) the page shows #<message JSON> instead
-  const ctx = cast.framework.CastReceiverContext.getInstance();
-  ctx.addCustomMessageListener(NS, e => show(e.data));
+  const c = cast.framework.CastReceiverContext.getInstance();
+  c.addCustomMessageListener(NS, e => show(e.data));
   const opts = new cast.framework.CastReceiverOptions();
   opts.customNamespaces = { [NS]: cast.framework.system.MessageType.JSON };
   opts.disableIdleTimeout = true;  // CDRack closes the app itself (30 min with no music)
   opts.skipPlayersLoad = false;  // "Picture and sound": CDRack's songs play here
-  if (!location.hash) ctx.start(opts);
+  if (!location.hash) { c.start(opts); ctx = c; }
 } catch (e) { /* not on a Cast device */ }
 if (location.hash.length > 1) show(JSON.parse(decodeURIComponent(location.hash.slice(1))));
 </script>
