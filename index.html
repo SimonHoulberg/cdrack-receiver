@@ -63,11 +63,11 @@ async function diagnose() {  // spike: what Spotify's SDK needs from this browse
   return out;
 }
 
-// spike: the Pi's live 16-bit stereo 44.1 kHz WAV, played through our own cushion so Wi-Fi hiccups don't stutter
+// spike: the Pi's live 16-bit stereo 48 kHz WAV (the TV's own rate: no resampling here), played through our own cushion so Wi-Fi hiccups don't stutter
 const WORKLET = `
 class Cushion extends AudioWorkletProcessor {
   constructor(o) {
-    super(); this.target = o.processorOptions.target; this.buf = new Float32Array(44100 * 2 * 20);
+    super(); this.target = o.processorOptions.target; this.buf = new Float32Array(48000 * 2 * 20);
     this.r = 0; this.w = 0; this.filling = true; this.underruns = 0;
     this.port.onmessage = e => { const d = e.data; for (let i = 0; i < d.length; i++) { this.buf[this.w] = d[i]; this.w = (this.w + 1) % this.buf.length; } };
   }
@@ -85,9 +85,9 @@ registerProcessor("cushion", Cushion);`;
 
 async function pcmStream(url, bufferMs) {
   const t0 = performance.now();
-  const ac = new AudioContext({ sampleRate: 44100 });
+  const ac = new AudioContext({ sampleRate: 48000 });
   await ac.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" })));
-  const node = new AudioWorkletNode(ac, "cushion", { outputChannelCount: [2], processorOptions: { target: Math.round(44.1 * bufferMs) } });
+  const node = new AudioWorkletNode(ac, "cushion", { outputChannelCount: [2], processorOptions: { target: Math.round(48 * bufferMs) } });
   node.port.onmessage = e => {
     if (e.data.playing) { status("Playing the Pi's stream"); say({ type: "playing", ms: Math.round(performance.now() - t0), underruns: e.data.underruns }); }
     if (e.data.underrun) say({ type: "underrun", count: e.data.underrun });
