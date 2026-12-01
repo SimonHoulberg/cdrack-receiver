@@ -63,10 +63,59 @@ async function diagnose() {  // spike: what Spotify's SDK needs from this browse
   return out;
 }
 
+// spike: the Pi's live 16-bit stereo 44.1 kHz WAV, played through our own cushion so Wi-Fi hiccups don't stutter
+const WORKLET = `
+class Cushion extends AudioWorkletProcessor {
+  constructor(o) {
+    super(); this.target = o.processorOptions.target; this.buf = new Float32Array(44100 * 2 * 20);
+    this.r = 0; this.w = 0; this.filling = true; this.underruns = 0;
+    this.port.onmessage = e => { const d = e.data; for (let i = 0; i < d.length; i++) { this.buf[this.w] = d[i]; this.w = (this.w + 1) % this.buf.length; } };
+  }
+  have() { return (this.w - this.r + this.buf.length) % this.buf.length; }
+  process(_, outs) {
+    const L = outs[0][0], R = outs[0][1], n = L.length;
+    if (this.filling && this.have() >= this.target * 2) { this.filling = false; this.port.postMessage({ playing: true, underruns: this.underruns }); }
+    if (!this.filling && this.have() < n * 2) { this.filling = true; this.underruns++; this.port.postMessage({ underrun: this.underruns }); }
+    if (this.filling) return true;
+    for (let i = 0; i < n; i++) { L[i] = this.buf[this.r]; R[i] = this.buf[this.r + 1]; this.r = (this.r + 2) % this.buf.length; }
+    return true;
+  }
+}
+registerProcessor("cushion", Cushion);`;
+
+async function pcmStream(url, bufferMs) {
+  const t0 = performance.now();
+  const ac = new AudioContext({ sampleRate: 44100 });
+  await ac.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" })));
+  const node = new AudioWorkletNode(ac, "cushion", { outputChannelCount: [2], processorOptions: { target: Math.round(44.1 * bufferMs) } });
+  node.port.onmessage = e => {
+    if (e.data.playing) { status("Playing the Pi's stream"); say({ type: "playing", ms: Math.round(performance.now() - t0), underruns: e.data.underruns }); }
+    if (e.data.underrun) say({ type: "underrun", count: e.data.underrun });
+  };
+  node.connect(ac.destination);
+  await ac.resume();
+  const reader = (await fetch(url)).body.getReader();
+  let skip = 44, carry = null;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    let bytes = value;
+    if (skip) { const k = Math.min(skip, bytes.length); bytes = bytes.subarray(k); skip -= k; }
+    if (carry) { const j = new Uint8Array(carry.length + bytes.length); j.set(carry); j.set(bytes, carry.length); bytes = j; carry = null; }
+    const even = bytes.length & ~1;
+    if (even < bytes.length) carry = bytes.slice(even);
+    const s = new Int16Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + even));
+    const f = new Float32Array(s.length);
+    for (let i = 0; i < s.length; i++) f[i] = s[i] / 32768;
+    node.port.postMessage(f, [f.buffer]);
+  }
+}
+
 ctx.addCustomMessageListener(NS, ev => {
   const m = typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data;
   if (m.type === "token") { token = m.token; status("Got login"); startPlayer(); }
   if (m.type === "diagnose") diagnose().then(d => say({ type: "diagnose", ...d }));
+  if (m.type === "pcm") pcmStream(m.url, m.buffer_ms || 1000);
   if (m.type === "stream") {  // spike: play the Pi's live stream with the browser's own small buffer
     const a = document.getElementById("live") || document.body.appendChild(Object.assign(document.createElement("audio"), { id: "live" }));
     const t0 = performance.now();
