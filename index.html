@@ -67,6 +67,13 @@ ctx.addCustomMessageListener(NS, ev => {
   const m = typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data;
   if (m.type === "token") { token = m.token; status("Got login"); startPlayer(); }
   if (m.type === "diagnose") diagnose().then(d => say({ type: "diagnose", ...d }));
+  if (m.type === "stream") {  // spike: play the Pi's live stream with the browser's own small buffer
+    const a = document.getElementById("live") || document.body.appendChild(Object.assign(document.createElement("audio"), { id: "live" }));
+    const t0 = performance.now();
+    a.onplaying = () => { status("Playing the Pi's stream"); say({ type: "playing", ms: Math.round(performance.now() - t0) }); };
+    a.onerror = () => say({ type: "error", kind: "stream", message: String(a.error && a.error.message) });
+    a.src = m.url; a.play().catch(e => say({ type: "error", kind: "stream-play", message: String(e) }));
+  }
 });
 
 ctx.start({ disableIdleTimeout: true, skipPlayersLoad: true });
