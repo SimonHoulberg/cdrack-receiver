@@ -1,140 +1,185 @@
 <!doctype html>
-<!-- CDRack's Cast receiver: runs on the Chromecast, becomes a Spotify device through Spotify's Web Playback SDK.
-     CDRack sends it a short-lived access token over the Cast message namespace below; nothing secret lives here. -->
-<html>
+<!-- CDRack's Cast receiver (app 5C353116): shows what CDRack plays on the TV, and plays CDRack's own songs when
+     the TV is also the speaker ("Picture and sound"). CDRack sends "now" messages on the namespace below; the
+     cover and the shelf strip are links to the Pi. Nothing secret lives here.
+     Design: docs/mockups/2026-12-02-tv-unfolded.html, variant C (approved 2026-12-02): small spines along the
+     bottom, the playing album standing in its place on the shelf, cover and panel much taller than the spines. -->
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <title>CDRack</title>
 <script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
 <style>
-  html, body { margin: 0; height: 100%; background: #111; color: #ddd; font: 28px/1.4 sans-serif; }
-  body { display: flex; align-items: center; justify-content: center; gap: 48px; }
-  #cover { width: 360px; height: 360px; object-fit: cover; display: none; }
-  #title { font-size: 40px; color: #fff; }
-  #status { font-size: 22px; color: #888; }
+@font-face { font-family: "Barlow Condensed"; font-weight: 500; src: url("fonts/BarlowCondensed-Medium.ttf"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; src: url("fonts/BarlowCondensed-SemiBold.ttf"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; src: url("fonts/BarlowCondensed-Bold.ttf"); }
+@font-face { font-family: "Barlow"; font-weight: 400; src: url("fonts/Barlow-Regular.ttf"); }
+@font-face { font-family: "Barlow"; font-weight: 500; src: url("fonts/Barlow-Medium.ttf"); }
+:root {
+  --felt-top: #3a3133; --felt-mid: #241e20; --felt-edge: #1b1618; --panel: #3b3436;
+  --cream: #f0e3c8; --cream-dim: #c8b9a6; --muted: #8a7d76; --amber: #e2a648;
+  --cond: "Barlow Condensed", sans-serif; --body: "Barlow", sans-serif;
+  --sh: 360px;      /* the shelf's spines */
+  --oh: 960px;      /* the standing album: cover and panel */
+  --pw: 620px;      /* the panel */
+  --ax: 170px;      /* where the album stands (spines either side) */
+  --floor: 40px;    /* the shelf's top above the screen's bottom */
+}
+html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+body { background: radial-gradient(ellipse 120% 90% at 30% 20%, var(--felt-top), var(--felt-mid) 55%, var(--felt-edge)); color: var(--cream); font-family: var(--body); position: relative; transition: filter 2s; }
+cast-media-player { display: none; }
+
+/* the shelf: one strip of real spines and letter tabs from the Pi, split round the standing album */
+.strip { position: absolute; bottom: var(--floor); height: var(--sh); background-repeat: no-repeat; background-size: auto var(--sh); }
+#left { left: 0; width: var(--ax); }
+#right { left: calc(var(--ax) + var(--oh) + var(--pw)); right: 0; }
+#whole { left: 0; right: 0; display: none; }
+#hole { display: none; background: linear-gradient(#120e0f, #1d1719); border-radius: 3px; }
+#lift { display: none; outline: 2px solid var(--amber); outline-offset: 4px; border-radius: 3px; transform: translateY(-36px); }
+.ledge { position: absolute; left: 0; right: 0; bottom: calc(var(--floor) - 18px); height: 18px; background: var(--felt-edge); border-top: 1px solid #4a3f41; }
+
+/* the album, standing in its place */
+#album { position: absolute; left: var(--ax); bottom: var(--floor); display: flex; transform-origin: left bottom; }
+#album.rise { animation: rise .7s cubic-bezier(.3,.7,.2,1); }
+@keyframes rise { from { transform: scale(.03, .375); opacity: .4; } }
+.cover { width: var(--oh); height: var(--oh); object-fit: cover; display: block; background: #2c2527; }
+.cover.none { visibility: hidden; }
+.panel { width: var(--pw); height: var(--oh); box-sizing: border-box; background: var(--panel); border-radius: 0 16px 0 0; padding: 72px 56px 56px; }
+.title { font: 700 100px/1.1 var(--cond); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.artist { font: 400 38px/1.3 var(--body); color: var(--cream-dim); margin: .35em 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tracks { list-style: none; margin: 50px 0 0; padding: 0; }
+.tracks li { position: relative; display: grid; grid-template-columns: 2.2ch 1fr auto; gap: 12px; align-items: baseline; font: 400 29px/56px var(--body); color: var(--cream-dim); padding: 0 12px; margin: 0 -12px; border-radius: 8px; overflow: hidden; }
+.tracks .n { font-family: var(--cond); font-weight: 500; color: var(--muted); text-align: right; }
+.tracks .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tracks .d { font-family: var(--cond); font-weight: 500; color: var(--muted); }
+.tracks li.now { color: var(--cream); font-weight: 500; background: rgba(226,166,72,.10); }
+.tracks li.now .n, .tracks li.now .d { color: var(--amber); }
+.tracks li.now::after { content: ""; position: absolute; left: 0; bottom: 0; height: 4px; width: var(--p); background: var(--amber); }
+.more { font: 500 26px var(--cond); color: var(--muted); margin-top: 10px; }
+
+/* messages over the shelf */
+.message { position: absolute; left: 0; right: 0; top: 300px; text-align: center; }
+.message h1 { font: 700 84px/1 var(--cond); margin: 0; }
+.message p { font: 400 36px/1.4 var(--body); color: var(--cream-dim); margin: 20px auto 0; max-width: 1200px; }
+
+body[data-state="playing"] .message, body[data-state="paused"] .message, body[data-state="idle"] .message { display: none; }
+body:not([data-state="playing"]):not([data-state="paused"]) #album,
+body:not([data-state="playing"]):not([data-state="paused"]) #left,
+body:not([data-state="playing"]):not([data-state="paused"]) #right { display: none; }
+body:not([data-state="playing"]):not([data-state="paused"]) #whole { display: block; }
+body[data-state="starting"] #lift, body[data-state="starting"] #hole { display: block; }
+body[data-state="paused"] .cover { filter: saturate(.55) brightness(.8); }
+body[data-state="paused"] .tracks li.now::after { background: var(--cream-dim); }
+body[data-state="paused"] .tracks li.now .n, body[data-state="paused"] .tracks li.now .d { color: var(--cream-dim); }
+body.dim { filter: brightness(.35); }  /* nothing playing for 5 min, or paused 10 min: kind to the TV */
+@media (prefers-reduced-motion: reduce) { #album.rise { animation: none; } }
 </style>
 </head>
-<body>
-<img id="cover" alt="">
-<div><div id="title">CDRack</div><div id="artist"></div><div id="status">Starting…</div></div>
+<body data-state="idle">
+<cast-media-player></cast-media-player>
+<div class="ledge"></div>
+<div class="strip" id="left"></div><div class="strip" id="right"></div><div class="strip" id="whole"></div><div class="strip" id="hole"></div><div class="strip" id="lift"></div>
+<div id="album">
+  <img class="cover none" id="cover" alt="">
+  <div class="panel">
+    <h1 class="title" id="title"></h1>
+    <p class="artist" id="artist"></p>
+    <ol class="tracks" id="tracks"></ol>
+    <div class="more" id="more"></div>
+  </div>
+</div>
+<div class="message"><h1 id="mh"></h1><p id="mp"></p></div>
 <script>
-const NS = "urn:x-cast:dk.cdrack.spotify";
-const ctx = cast.framework.CastReceiverContext.getInstance();
+const NS = "urn:x-cast:dk.cdrack.tv";
+const ROWS = 11;  // track rows that fit the panel; a longer album shows a window round the playing one
+const DIM_MS = { paused: 10 * 60 * 1000, idle: 5 * 60 * 1000 };
 const $ = id => document.getElementById(id);
-let token = null, player = null, sdkReady = false;
+const css = name => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
+const mmss = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+let now = null, since = 0, dimTimer = null, shelf = null;
 
-function say(msg) { ctx.sendCustomMessage(NS, undefined, msg); }
-function status(text) { $("status").textContent = text; }
-
-function startPlayer() {
-  if (player || !token || !sdkReady) return;
-  player = new Spotify.Player({ name: "CDRack TV", getOAuthToken: cb => cb(token), volume: 1.0 });
-  player.addListener("ready", ({ device_id }) => { status("Ready"); say({ type: "ready", device_id }); });
-  player.addListener("not_ready", ({ device_id }) => { status("Offline"); say({ type: "not_ready", device_id }); });
-  for (const e of ["initialization_error", "authentication_error", "account_error", "playback_error", "autoplay_failed"])
-    player.addListener(e, err => { status(e + ": " + ((err && err.message) || "")); say({ type: "error", kind: e, message: (err && err.message) || "" }); });
-  player.addListener("player_state_changed", s => {
-    if (!s) return;
-    const t = s.track_window.current_track;
-    $("title").textContent = t.name;
-    $("artist").textContent = t.artists.map(a => a.name).join(", ");
-    const img = (t.album.images || []).slice(-1)[0];
-    if (img) { $("cover").src = img.url; $("cover").style.display = "block"; }
-    say({ type: "state", paused: s.paused, position: s.position, uri: t.uri });
-  });
-  player.connect().then(ok => status(ok ? "Connecting to Spotify…" : "Spotify refused to connect"));
+function setShelf(m) {
+  // the strip is twice the size it shows (sharp on a 1080p TV): scale its pixel positions to the page
+  const parts = ["left", "right", "whole", "lift"];
+  shelf = m.strip;
+  if (!m.strip) { for (const id of parts) $(id).style.backgroundImage = "none"; return; }
+  const k = css("--sh") / m.sh, ax = css("--ax"), end = (m.x + m.sw) * k, mid = 960;
+  for (const id of parts) $(id).style.backgroundImage = `url("${m.strip}")`;
+  $("left").style.backgroundPositionX = `${ax - end}px`;   // the shelf up to the album's own spine
+  $("right").style.backgroundPositionX = `${-end}px`;      // the rest, after the standing album
+  $("whole").style.backgroundPositionX = `${mid - (m.x + m.sw / 2) * k}px`;  // no album: its spine in the middle
+  Object.assign($("lift").style, { left: `${mid - m.sw * k / 2}px`, width: `${m.sw * k}px`, backgroundPositionX: `${-m.x * k}px` });
+  Object.assign($("hole").style, { left: `${mid - m.sw * k / 2}px`, width: `${m.sw * k}px` });  // its empty place
 }
 
-window.onSpotifyWebPlaybackSDKReady = () => { sdkReady = true; startPlayer(); };
+function trackRows() {
+  const a = now.album, n = a.tracks.length, room = n > ROWS ? ROWS - 1 : ROWS;  // the "+N more" line takes a row
+  const start = Math.max(0, Math.min(now.track - Math.floor(room / 2), n - room));
+  const shown = a.tracks.slice(start, start + room);
+  $("tracks").replaceChildren(...shown.map((t, j) => {
+    const li = document.createElement("li");
+    li.dataset.i = start + j;
+    for (const [c, text] of [["n", t.n], ["t", t.title], ["d", mmss(Math.round(t.len))]])
+      li.appendChild(Object.assign(document.createElement("span"), { className: c, textContent: text }));
+    return li;
+  }));
+  $("more").textContent = n > shown.length ? `+${n - shown.length} more` : "";
+  tick();
+}
 
-async function diagnose() {  // spike: what Spotify's SDK needs from this browser
-  const out = { ua: navigator.userAgent, mse: !!window.MediaSource, eme: !!navigator.requestMediaKeySystemAccess };
-  for (const [name, type] of [["mp4a", 'audio/mp4; codecs="mp4a.40.2"'], ["flac", 'audio/mp4; codecs="flac"'],
-                              ["vorbis", 'audio/webm; codecs="vorbis"'], ["opus", 'audio/webm; codecs="opus"']]) {
-    out["mse_" + name] = window.MediaSource ? MediaSource.isTypeSupported(type) : false;
-    for (const rob of ["", "SW_SECURE_CRYPTO"]) {
-      try {
-        await navigator.requestMediaKeySystemAccess("com.widevine.alpha",
-          [{ initDataTypes: ["cenc"], audioCapabilities: [{ contentType: type, robustness: rob }] }]);
-        out["wv_" + name + "_" + (rob || "none")] = true;
-      } catch (e) { out["wv_" + name + "_" + (rob || "none")] = String(e.name || e); }
+function tick() {  // the playing row's line and time, counted here between CDRack's messages
+  if (!now || !now.album) return;
+  const t = now.album.tracks[now.track];
+  for (const li of $("tracks").children) {
+    const on = +li.dataset.i === now.track;
+    li.classList.toggle("now", on);
+    if (!on || !t) continue;
+    const pos = Math.min(t.len, now.position + (now.state === "playing" ? (Date.now() - since) / 1000 : 0));
+    li.style.setProperty("--p", (100 * pos / (t.len || 1)).toFixed(1) + "%");
+    li.lastChild.textContent = now.state === "paused" ? "Paused" : mmss(pos) + " / " + mmss(Math.round(t.len));
+  }
+}
+
+function show(m) {
+  const prev = now && now.state, standing = s => s === "playing" || s === "paused";
+  const albumChanged = !now || now.id !== m.id;
+  now = m; since = Date.now();
+  document.body.dataset.state = m.state;
+  if (m.strip !== undefined && m.strip !== shelf) setShelf(m);
+  if (m.album) {
+    $("title").textContent = m.album.title;
+    $("artist").textContent = m.album.year ? `${m.album.artist}, ${m.album.year}` : m.album.artist;
+    if (albumChanged || (m.cover || "") !== $("cover").dataset.src) {
+      $("cover").classList.toggle("none", !m.cover);
+      $("cover").dataset.src = m.cover || "";
+      if (m.cover) $("cover").src = m.cover;
     }
+    if (standing(m.state) && (albumChanged || !standing(prev))) {  // a new album rises out of its spine
+      $("album").classList.remove("rise"); void $("album").offsetWidth; $("album").classList.add("rise");
+    }
+    trackRows();
   }
-  return out;
-}
-
-// spike: the Pi's live 16-bit stereo 48 kHz WAV (the TV's own rate: no resampling here), played through our own cushion so Wi-Fi hiccups don't stutter
-const WORKLET = `
-class Cushion extends AudioWorkletProcessor {
-  constructor(o) {
-    super(); this.target = o.processorOptions.target; this.buf = new Float32Array(48000 * 2 * 20);
-    this.r = 0; this.w = 0; this.filling = true; this.underruns = 0;
-    this.port.onmessage = e => { const d = e.data; for (let i = 0; i < d.length; i++) { this.buf[this.w] = d[i]; this.w = (this.w + 1) % this.buf.length; } };
-  }
-  have() { return (this.w - this.r + this.buf.length) % this.buf.length; }
-  process(_, outs) {
-    const L = outs[0][0], R = outs[0][1], n = L.length;
-    if (this.filling && this.have() >= this.target * 2) { this.filling = false; this.port.postMessage({ playing: true, underruns: this.underruns }); }
-    if (!this.filling && this.have() < n * 2) { this.filling = true; this.underruns++; this.port.postMessage({ underrun: this.underruns }); }
-    this.calls = (this.calls || 0) + 1; this.frames = (this.frames || 0) + (this.filling ? 0 : n);
-    if (this.calls % 750 === 0) this.port.postMessage({ stats: true, t: currentTime, frames: this.frames, have: this.have() / 2, n, ch: outs[0].length });
-    if (this.filling) return true;
-    for (let i = 0; i < n; i++) { L[i] = this.buf[this.r]; R[i] = this.buf[this.r + 1]; this.r = (this.r + 2) % this.buf.length; }
-    return true;
-  }
-}
-registerProcessor("cushion", Cushion);`;
-
-async function pcmStream(url, bufferMs) {
-  const t0 = performance.now();
-  const ac = new AudioContext({ sampleRate: 48000 });
-  await ac.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" })));
-  const node = new AudioWorkletNode(ac, "cushion", { outputChannelCount: [2], processorOptions: { target: Math.round(48 * bufferMs) } });
-  node.port.onmessage = e => {
-    if (e.data.playing) { status("Playing the Pi's stream"); say({ type: "playing", ms: Math.round(performance.now() - t0), underruns: e.data.underruns }); }
-    if (e.data.underrun) say({ type: "underrun", count: e.data.underrun });
-    if (e.data.stats) say({ type: "stats", ...e.data, received: got, wall: Math.round(performance.now() - t0) });
-  };
-  node.connect(ac.destination);
-  await ac.resume();
-  const reader = (await fetch(url)).body.getReader();
-  let skip = 44, carry = null; window.got = 0;
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    let bytes = value;
-    if (skip) { const k = Math.min(skip, bytes.length); bytes = bytes.subarray(k); skip -= k; }
-    if (carry) { const j = new Uint8Array(carry.length + bytes.length); j.set(carry); j.set(bytes, carry.length); bytes = j; carry = null; }
-    const even = bytes.length & ~1;
-    if (even < bytes.length) carry = bytes.slice(even);
-    const s = new Int16Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + even));
-    const f = new Float32Array(s.length);
-    for (let i = 0; i < s.length; i++) f[i] = s[i] / 32768;
-    got += f.length / 2;
-    node.port.postMessage(f, [f.buffer]);
+  const [h, p] = m.message || ["", ""];
+  $("mh").textContent = h; $("mp").textContent = p;
+  if (m.state !== prev) {  // heartbeats in the same state leave the dimming alone
+    clearTimeout(dimTimer);
+    document.body.classList.remove("dim");
+    if (DIM_MS[m.state]) dimTimer = setTimeout(() => document.body.classList.add("dim"), DIM_MS[m.state]);
   }
 }
 
-ctx.addCustomMessageListener(NS, ev => {
-  const m = typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data;
-  if (m.type === "token") { token = m.token; status("Got login"); startPlayer(); }
-  if (m.type === "diagnose") diagnose().then(d => say({ type: "diagnose", ...d }));
-  if (m.type === "pcm") pcmStream(m.url, m.buffer_ms || 1000);
-  if (m.type === "stream") {  // spike: play the Pi's live stream with the browser's own small buffer
-    const a = document.getElementById("live") || document.body.appendChild(Object.assign(document.createElement("audio"), { id: "live" }));
-    const t0 = performance.now();
-    a.onplaying = () => { status("Playing the Pi's stream"); say({ type: "playing", ms: Math.round(performance.now() - t0) }); };
-    a.onerror = () => say({ type: "error", kind: "stream", message: String(a.error && a.error.message) });
-    a.src = m.url; a.play().catch(e => say({ type: "error", kind: "stream-play", message: String(e) }));
-  }
-});
+setInterval(tick, 500);
 
-ctx.start({ disableIdleTimeout: true, skipPlayersLoad: true });
-status("Waiting for CDRack…");
-
-const sdk = document.createElement("script");
-sdk.src = "https://sdk.scdn.co/spotify-player.js";
-document.body.appendChild(sdk);
+try {  // on the TV; in a plain browser (renders, tests) the page shows #<message JSON> instead
+  const ctx = cast.framework.CastReceiverContext.getInstance();
+  ctx.addCustomMessageListener(NS, e => show(e.data));
+  const opts = new cast.framework.CastReceiverOptions();
+  opts.customNamespaces = { [NS]: cast.framework.system.MessageType.JSON };
+  opts.disableIdleTimeout = true;  // CDRack closes the app itself (30 min with no music)
+  opts.skipPlayersLoad = false;  // "Picture and sound": CDRack's songs play here
+  if (!location.hash) ctx.start(opts);
+} catch (e) { /* not on a Cast device */ }
+if (location.hash.length > 1) show(JSON.parse(decodeURIComponent(location.hash.slice(1))));
 </script>
 </body>
 </html>
