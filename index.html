@@ -76,7 +76,11 @@ body[data-state="paused"] .tracks li.now .n, body[data-state="paused"] .tracks l
 body.dim { filter: brightness(.35); }
 /* the music quiz (docs/mockups/2026-12-02-music-quiz-shelf.html, TV): its own layer over everything else */
 #quiz { display: none; position: absolute; inset: 0; }
-body[data-state="quiz"] > *:not(#quiz):not(script):not(cast-media-player) { display: none !important; }
+#qconfetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 9; }
+#qconfetti > * { position: absolute; top: -120px; border-radius: 4px; animation: qfall linear forwards; opacity: 0; }
+@keyframes qfall { 0% { opacity: 1; transform: translate(0, 0) rotate(0deg); }
+                   100% { opacity: 1; transform: translate(var(--dx), 1260px) rotate(var(--r)); } }
+body[data-state="quiz"] > *:not(#quiz):not(#qconfetti):not(script):not(cast-media-player) { display: none !important; }
 body[data-state="quiz"] #quiz { display: block; }
 #quiz .qshelf { position: absolute; left: 60px; bottom: 40px; display: flex; gap: 4px; align-items: flex-end; }
 #quiz .sp { width: 30px; height: 360px; border-radius: 3px; flex: none; }
@@ -161,6 +165,7 @@ body[data-state="quiz"] #quiz { display: block; }
 </div>
 <div class="message"><h1 id="mh"></h1><p id="mp"></p></div>
 <div id="quiz"></div>
+<div id="qconfetti"></div>
 <script>
 const NS = "urn:x-cast:dk.cdrack.tv";
 const ROWS = 11;  // track rows that fit the panel; a longer album shows a window round the playing one
@@ -267,6 +272,7 @@ function quizShow(m) {
     return;
   }
   if (q.phase === "end") {
+    confettiRain(m.confetti || []);
     root.append(el("div.stitle", null, el("b", null, q.name), " · final scores"),
       el("div.podium", null, q.players.slice(0, 8).map((p, i) => el("div", null, el("span.n", null, String(i + 1)), face(p.face), p.name,
         el("span.sc", null, pts(p.score))))));
@@ -311,6 +317,28 @@ function quizShow(m) {
   quizTick();
 }
 
+// the celebration at the final scores: the quiz's covers fall and spin for about 10 s (Hitch, 2026-12-02);
+// its own layer, so a later message (every 15 s) doesn't restart it. Transform only: kind to the Chromecast.
+let confettiKey = null;
+function confettiRain(urls) {
+  const box = $("qconfetti"), key = urls.join("|");
+  if (key === confettiKey) return;
+  confettiKey = key;
+  box.replaceChildren();
+  if (!urls.length) return;
+  const hues = HUES;
+  for (let i = 0; i < 48; i++) {
+    const size = 44 + Math.random() * 40, url = urls[i % urls.length];
+    const piece = url ? el("img", {src: url, alt: ""}) : el("div");
+    piece.style.cssText = `left:${Math.random() * 1880}px;width:${size}px;height:${size}px;` +
+      `animation-duration:${4 + Math.random() * 3}s;animation-delay:${Math.random() * 8}s;` +
+      `--dx:${(Math.random() - .5) * 240}px;--r:${(Math.random() - .5) * 1440}deg;` +
+      (url ? "" : `background:${hues[i % hues.length]}`);
+    box.append(piece);
+  }
+}
+function confettiStop() { confettiKey = null; $("qconfetti").replaceChildren(); }
+
 function quizTick() {  // the clock, the bar and the clue list, counted here between CDRack's messages
   if (!quizMsg || document.body.dataset.state !== "quiz") return;
   const q = quizMsg.quiz;
@@ -343,7 +371,7 @@ setInterval(quizTick, 500);
 function show(m) {
   heard = Date.now();
   if (m.state === "quiz") return quizShow(m);
-  if (quizMsg) { quizMsg = null; $("quiz").replaceChildren(); }
+  if (quizMsg) { quizMsg = null; $("quiz").replaceChildren(); confettiStop(); }
   const newShelf = m.strip !== undefined && m.strip !== shelf;
   const newCover = m.album && (m.cover || "") !== $("cover").dataset.src;
   if (newShelf || newCover) {  // the new album shows once its pictures are ready, shelf, cover and rise together
