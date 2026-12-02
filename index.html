@@ -64,12 +64,12 @@ cast-media-player { display: none; }
 .message h1 { font: 700 84px/1 var(--cond); margin: 0; }
 .message p { font: 400 36px/1.4 var(--body); color: var(--cream-dim); margin: 20px auto 0; max-width: 1200px; }
 
-body[data-state="playing"] .message, body[data-state="paused"] .message, body[data-state="idle"] .message { display: none; }
-body:not([data-state="playing"]):not([data-state="paused"]) #album,
-body:not([data-state="playing"]):not([data-state="paused"]) #left,
-body:not([data-state="playing"]):not([data-state="paused"]) #right { display: none; }
-body:not([data-state="playing"]):not([data-state="paused"]) #whole { display: block; }
-body[data-state="starting"] #lift, body[data-state="starting"] #hole { display: block; }
+/* starting (Spotify not confirmed yet) shows the album at once: CDRack already has its pictures */
+body[data-state="playing"] .message, body[data-state="paused"] .message, body[data-state="starting"] .message,
+body[data-state="idle"] .message { display: none; }
+body[data-state="idle"] #album, body[data-state="idle"] #left, body[data-state="idle"] #right,
+body[data-state="problem"] #album, body[data-state="problem"] #left, body[data-state="problem"] #right { display: none; }
+body[data-state="idle"] #whole, body[data-state="problem"] #whole { display: block; }
 body[data-state="paused"] .cover { filter: saturate(.55) brightness(.8); }
 body[data-state="paused"] .tracks li.now::after { background: var(--cream-dim); }
 body[data-state="paused"] .tracks li.now .n, body[data-state="paused"] .tracks li.now .d { color: var(--cream-dim); }
@@ -168,7 +168,7 @@ function show(m) {
 }
 
 function apply(m) {
-  const prev = now && now.state, standing = s => s === "playing" || s === "paused";
+  const prev = now && now.state, standing = s => s === "playing" || s === "paused" || s === "starting";
   const albumChanged = !now || now.id !== m.id;
   now = m; since = Date.now();
   document.body.dataset.state = m.state;
