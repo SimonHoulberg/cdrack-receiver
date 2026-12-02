@@ -73,7 +73,73 @@ body[data-state="idle"] #whole, body[data-state="problem"] #whole { display: blo
 body[data-state="paused"] .cover { filter: saturate(.55) brightness(.8); }
 body[data-state="paused"] .tracks li.now::after { background: var(--cream-dim); }
 body[data-state="paused"] .tracks li.now .n, body[data-state="paused"] .tracks li.now .d { color: var(--cream-dim); }
-body.dim { filter: brightness(.35); }  /* nothing playing for 5 min, or paused 10 min: kind to the TV */
+body.dim { filter: brightness(.35); }
+/* the music quiz (docs/mockups/2026-12-02-music-quiz-shelf.html, TV): its own layer over everything else */
+#quiz { display: none; position: absolute; inset: 0; }
+body[data-state="quiz"] > *:not(#quiz):not(script):not(cast-media-player) { display: none !important; }
+body[data-state="quiz"] #quiz { display: block; }
+#quiz .qshelf { position: absolute; left: 60px; bottom: 40px; display: flex; gap: 4px; align-items: flex-end; }
+#quiz .sp { width: 30px; height: 360px; border-radius: 3px; flex: none; }
+#quiz .open { display: flex; align-items: flex-end; flex: none; }
+#quiz .sp.q { height: 700px; background: linear-gradient(90deg, #4a4144, #5b5052 45%, #4a4144); color: #c8b9a6; display: grid;
+              place-items: center; font: 700 27px/1 var(--cond); }
+#quiz .sp.tall { height: 700px; width: 57px; }
+#quiz .qcover { width: 700px; height: 700px; position: relative; overflow: hidden; flex: none;
+                background: repeating-linear-gradient(135deg, #2b2526 0 22px, #312a2c 22px 44px); display: grid; place-items: center; }
+#quiz .qcover::after { content: "?"; font: 700 280px/1 var(--cond); color: #4a4144; }
+#quiz .qcover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .6s; z-index: 1; }
+#quiz .qcover img.on { opacity: 1; }
+#quiz .when { position: absolute; left: 24px; bottom: 22px; z-index: 2; background: rgba(0,0,0,.55); border-radius: 12px; padding: 6px 16px;
+              font: 600 30px var(--cond); color: var(--amber); }
+#quiz .qpanel { width: 540px; height: 700px; background: #3b3436; border-radius: 0 16px 0 0; padding: 48px 48px 36px; display: flex;
+                flex-direction: column; flex: none; }
+#quiz .kick { font: 600 28px/1.2 var(--cond); color: var(--cream-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#quiz .kick b { color: var(--cream); }
+#quiz h3 { font: 700 92px/1.08 var(--cond); margin: .15em 0 0; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#quiz .by { font: 500 44px/1.25 var(--body); color: var(--cream); margin: .2em 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#quiz .sub { font: 400 28px/1.3 var(--body); color: var(--cream-dim); }
+#quiz .hid { color: #5b5052; letter-spacing: .12em; }
+#quiz .clues { list-style: none; margin: auto 0 0; padding: 0; }
+#quiz .clues li { display: grid; grid-template-columns: 1fr auto; font: 400 28px/48px var(--body); color: var(--cream-dim);
+                  border-top: 1px solid rgba(255,255,255,.06); }
+#quiz .clues li .w { font-family: var(--cond); font-weight: 600; color: var(--muted); }
+#quiz .clues li.guess, #quiz .clues li.guess .w { color: var(--cream); }
+#quiz .clues li.next .w { color: var(--amber); }
+#quiz .qbar { position: relative; height: 8px; border-radius: 4px; background: #4b4346; margin-top: 22px; }
+#quiz .qbar > div { height: 100%; border-radius: 4px; background: var(--amber); }
+#quiz .qbar .mk { position: absolute; top: -7px; width: 4px; height: 22px; border-radius: 2px; background: var(--cream-dim); }
+#quiz .times { display: flex; justify-content: space-between; font: 500 22px var(--cond); color: var(--muted); margin-top: 8px; }
+#quiz .players { position: absolute; left: 1462px; top: 40px; width: 404px; display: grid; row-gap: 16px; }
+#quiz .pl { display: grid; grid-template-columns: 58px 1fr auto; column-gap: 14px; align-items: center; }
+#quiz .pl img { width: 58px; height: 58px; }
+#quiz .nm { font: 600 36px/1.05 var(--cond); color: #fff; display: flex; align-items: center; gap: 10px; min-width: 0; white-space: nowrap; overflow: hidden; }
+#quiz .ticks { display: flex; gap: 5px; }
+#quiz .ticks i { width: 11px; height: 11px; border-radius: 50%; background: #4b4346; }
+#quiz .ticks i.y { background: var(--cream); }
+#quiz .sc { font: 700 36px/1 var(--cond); color: var(--cream); text-align: right; }
+#quiz .sc small { display: block; font: 700 22px/1 var(--cond); color: #9fd49a; }
+#quiz .sc small.z { color: var(--muted); }
+#quiz .g { grid-column: 2 / 4; font: 400 21px/1.25 var(--body); color: var(--cream-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#quiz .g s { color: #6d6164; }
+#quiz .join { position: absolute; left: 60px; top: 44px; display: flex; align-items: center; gap: 14px; font: 600 28px/1.1 var(--cond); color: var(--cream-dim); }
+#quiz .join img { width: 110px; height: 110px; border-radius: 10px; padding: 7px; background: var(--cream); }
+#quiz .ledge { position: absolute; left: 0; right: 0; bottom: 22px; height: 18px; background: var(--felt-edge); border-top: 1px solid #4a3f41; }
+#quiz .stitle { position: absolute; left: 70px; top: 50px; font: 500 30px var(--body); color: var(--cream-dim); }
+#quiz .stitle b { color: var(--cream); }
+#quiz .lobby { position: absolute; left: 140px; top: 220px; display: flex; gap: 90px; align-items: center; }
+#quiz .lobby .bigqr { width: 580px; height: 580px; padding: 30px; border-radius: 20px; background: var(--cream); }
+#quiz .lobby h2 { font: 700 76px/1 var(--cond); color: #fff; margin: 0; }
+#quiz .lobby p { font: 500 28px var(--body); color: var(--cream-dim); margin: 14px 0 34px; }
+#quiz .lobby .who { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 60px; }
+#quiz .lobby .who div, #quiz .podium div { display: flex; align-items: center; gap: 16px; font: 600 36px var(--cond); color: #fff; }
+#quiz .lobby .who img { width: 52px; height: 52px; }
+#quiz .lobby .foot { font: 500 26px var(--body); color: var(--muted); margin-top: 30px; }
+#quiz .podium { position: absolute; left: 360px; right: 360px; top: 170px; display: grid; gap: 26px; }
+#quiz .podium img { width: 84px; height: 84px; }
+#quiz .podium .n { width: 50px; color: var(--cream-dim); font-size: 40px; }
+#quiz .podium .sc { margin-left: auto; font-size: 44px; }
+#quiz .podium div:first-child { font-size: 64px; }
+  /* nothing playing for 5 min, or paused 10 min: kind to the TV */
 @media (prefers-reduced-motion: reduce) { #album.rise { animation: none; } }
 </style>
 </head>
@@ -91,6 +157,7 @@ body.dim { filter: brightness(.35); }  /* nothing playing for 5 min, or paused 1
   </div>
 </div>
 <div class="message"><h1 id="mh"></h1><p id="mp"></p></div>
+<div id="quiz"></div>
 <script>
 const NS = "urn:x-cast:dk.cdrack.tv";
 const ROWS = 11;  // track rows that fit the panel; a longer album shows a window round the playing one
@@ -154,8 +221,121 @@ function tick() {  // the playing row's line and time, counted here between CDRa
 const decoded = url => { if (!url) return Promise.resolve(); const i = new Image(); i.src = url; return i.decode().catch(() => {}); };
 let pending = null;
 
+
+// --- the music quiz: CDRack sends {state: "quiz", quiz: <the public quiz>, blur, cover, faces, qr} ------------
+const HUES = ["#7a3b34", "#c9a27a", "#2f4f6b", "#e0d6c2", "#4b6b3a", "#8b5a2b", "#5a4a7a", "#b8433a", "#2e5e5a", "#d8b45a",
+              "#6b6b6b", "#3d2f45", "#9c7a5a", "#1f3a4f"];
+const QITEMS = [["cover", "Cover"], ["album", "Album"], ["artist", "Artist"], ["title", "Title"], ["year", "Year"]];
+function el(tag, attrs, ...kids) {  // text stays text: player names come from guests' phones
+  const [name, ...cls] = tag.split(".");
+  const e = document.createElement(name || "div");
+  if (cls.length) e.className = cls.join(" ");
+  for (const [k, v] of Object.entries(attrs || {})) if (v != null && v !== false) e.setAttribute(k, v);
+  for (const k of kids.flat(Infinity)) if (k != null && k !== false) e.append(k);
+  return e;
+}
+const pts = n => Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0$/, "");
+const spine = (i, cls = "") => el(`div.sp${cls}`, {style: `background:linear-gradient(90deg, rgba(0,0,0,.25), transparent 40%, rgba(0,0,0,.2)), ${HUES[(i * 5 + 3) % HUES.length]}`});
+let quizMsg = null, quizAt = 0, quizPics = {blur: null, cover: null};
+const qt = () => { const q = quizMsg.quiz; return (q.t || 0) + (q.phase === "song" ? (Date.now() - quizAt) / 1000 : 0); };
+
+function quizPicture(kind, url) {  // decoded off screen, then faded in (the Chromecast decodes slowly)
+  if (!url || quizPics[kind] === url) return;
+  quizPics[kind] = url;
+  decoded(url).then(() => { const img = $("q" + kind); if (img && quizPics[kind] === url) { img.src = url; img.classList.add("on"); } });
+}
+
+function quizShow(m) {
+  const q = m.quiz, newSong = !quizMsg || quizMsg.quiz.n !== q.n || quizMsg.quiz.phase !== q.phase && q.phase === "song";
+  if (!quizMsg || quizMsg.quiz.n !== q.n) quizPics = {blur: null, cover: null};
+  quizMsg = m; quizAt = Date.now();
+  document.body.dataset.state = "quiz";
+  document.body.classList.remove("dim");
+  const root = $("quiz"), face = f => el("img", {src: (m.faces || {})[f] || "", alt: ""});
+  const keep = root.querySelector(".qcover");
+  root.replaceChildren();
+  if (q.phase === "lobby") {
+    const n = q.players.length;
+    root.append(el("div.stitle", null, "Tonight: ", el("b", null, q.name), ` · ${q.of} songs · guess ${q.fields.join(" and ")}`),
+      el("div.lobby", null, m.qr ? el("img.bigqr", {src: m.qr, alt: ""}) : null,
+        el("div", null, el("h2", null, "Scan to play"), el("p", null, "Same Wi-Fi as the rack · type a name, make a face"),
+          el("div.who", null, q.players.slice(0, 12).map(p => el("div", null, face(p.face), p.name))),
+          el("div.foot", null, `${n} player${n === 1 ? "" : "s"} · waiting for the host to start`))));
+    return;
+  }
+  if (q.phase === "end") {
+    root.append(el("div.stitle", null, el("b", null, q.name), " · final scores"),
+      el("div.podium", null, q.players.slice(0, 8).map((p, i) => el("div", null, el("span.n", null, String(i + 1)), face(p.face), p.name,
+        el("span.sc", null, pts(p.score))))));
+    return;
+  }
+  const rev = q.phase !== "song", shown = q.shown || {};
+  const left = Math.min(q.n - 1, 3), shelf = el("div.qshelf");
+  for (let j = 0; j < left; j++) shelf.append(spine(q.n - 1 - left + j));
+  const cover = keep && !newSong ? keep : el("div.qcover", null, el("img", {id: "qblur", alt: ""}), el("img", {id: "qcover", alt: ""}));
+  cover.querySelector(".when")?.remove();
+  const when = (q.reveal || {}).cover;
+  if (!rev && shown.blur && !shown.cover && when != null) cover.append(el("span.when", null, ""));
+  const kick = el("div.kick", null, el("b", null, q.name), ` · song ${q.n} of ${q.of}`);
+  const sub = [shown.album, shown.year].filter(v => v != null).join(", ");
+  const panel = el("div.qpanel", null, kick,
+    el(`h3${shown.title ? "" : ".hid"}`, null, shown.title || "? ? ?"),
+    el(`div.by${shown.artist ? "" : ".hid"}`, null, shown.artist || "? ? ?"),
+    el(`div.sub${sub ? "" : ".hid"}`, null, sub || "? ? ?"),
+    rev ? el("div", {style: "margin-top:auto"}) : el("ul.clues"),
+    el("div.qbar", null, el("div"), Object.values(q.reveal || {}).filter(t => t > 0 && t < q.length)
+      .map(t => el("span.mk", {style: `left:${t / q.length * 100}%`}))),
+    el("div.times", null, el("span.t0"), el("span.t1")));
+  shelf.append(el("div.open", null, rev ? spine(q.n, ".tall") : el("div.sp.q", null, "?"), cover, panel));
+  for (let k = q.n; 60 + (left + 3 + 1) * 34 + 700 + 540 + (k - q.n) * 34 < 1860 && k < q.of; k++) shelf.append(spine(k + 1));
+  const players = el("div.players", null, q.players.map(p => {
+    const g = ((q.guesses || {})[p.id]) || {};
+    return el("div.pl", null, face(p.face),
+      el("span.nm", null, p.name, rev ? null : el("span.ticks", null, q.fields.map(f => el(`i${p.answered.includes(f) ? ".y" : ""}`)))),
+      el("span.sc", null, pts(p.score), rev ? el(`small${p.gained ? "" : ".z"}`, null, `+${pts(p.gained)}`) : null),
+      rev ? el("span.g", null, q.fields.map((f, i) => {
+        const [v, got] = g[f] || [null, 0], word = v == null ? "no answer" : String(v);
+        return [i ? " · " : "", got ? word : el("s", null, word)];
+      })) : null);
+  }));
+  root.append(shelf, el("div.ledge"), players,
+    m.qr ? el("div.join", null, el("img", {src: m.qr, alt: ""}), el("span", null, "Scan", el("br"), "to join")) : null);
+  quizPicture("blur", m.blur);
+  quizPicture("cover", m.cover);
+  if (m.cover) $("qblur") && $("qblur").classList.remove("on");
+  quizTick();
+}
+
+function quizTick() {  // the clock, the bar and the clue list, counted here between CDRack's messages
+  if (!quizMsg || document.body.dataset.state !== "quiz") return;
+  const q = quizMsg.quiz;
+  if (q.phase === "lobby" || q.phase === "end") return;
+  const rev = q.phase !== "song", t = rev ? q.length : Math.min(qt(), q.length), shown = q.shown || {}, rv = q.reveal || {};
+  const bar = document.querySelector("#quiz .qbar > div");
+  if (bar) bar.style.width = `${t / (q.length || 1) * 100}%`;
+  const mm = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  const t0 = document.querySelector("#quiz .t0"), t1 = document.querySelector("#quiz .t1");
+  if (t0) t0.textContent = rev ? `Next song in ${Math.max(0, Math.round((q.next_in || 0) - (Date.now() - quizAt) / 1000))} s` : mm(t);
+  if (t1) t1.textContent = rev ? "" : mm(q.length);
+  const w = document.querySelector("#quiz .when");
+  if (w) w.textContent = `sharp in ${Math.max(0, Math.ceil(rv.cover - t))} s`;
+  const ul = document.querySelector("#quiz .clues");
+  if (!ul) return;
+  const up = QITEMS.filter(([k]) => rv[k] != null && !(k in shown) && rv[k] > t).sort((a, b) => rv[a[0]] - rv[b[0]]);
+  const nxt = up.length ? up[0][0] : null;
+  ul.replaceChildren(...QITEMS.map(([k, label]) => {
+    const guess = q.fields.includes(k) && !(k in shown);
+    const st = k in shown ? "shown" : guess ? `guess now · ${mm((q.closes || {})[k] ?? q.length)}`
+      : rv[k] != null ? (k === nxt ? `in ${Math.max(0, Math.ceil(rv[k] - t))} s` : `at ${mm(rv[k])}`) : "at the reveal";
+    return el(`li${guess ? ".guess" : ""}${k === nxt ? ".next" : ""}`, null, el("span", null, label), el("span.w", null, st));
+  }));
+}
+setInterval(quizTick, 500);
+
 function show(m) {
   heard = Date.now();
+  if (m.state === "quiz") return quizShow(m);
+  if (quizMsg) { quizMsg = null; $("quiz").replaceChildren(); }
   const newShelf = m.strip !== undefined && m.strip !== shelf;
   const newCover = m.album && (m.cover || "") !== $("cover").dataset.src;
   if (newShelf || newCover) {  // the new album shows once its pictures are ready, shelf, cover and rise together
