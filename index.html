@@ -41,7 +41,7 @@ cast-media-player { display: none; }
 .ledge { position: absolute; left: 0; right: 0; bottom: calc(var(--floor) - 18px); height: 18px; background: var(--felt-edge); border-top: 1px solid #4a3f41; }
 
 /* the album, standing in its place */
-#album { position: absolute; left: var(--ax); bottom: var(--floor); display: flex; transform-origin: left bottom; }
+#album { position: absolute; left: var(--ax); bottom: var(--floor); display: flex; transform-origin: left bottom; will-change: transform, opacity; }
 #album.rise { animation: rise .7s cubic-bezier(.3,.7,.2,1); }
 @keyframes rise { from { transform: scale(.03, .375); opacity: .4; } }
 .cover { width: var(--oh); height: var(--oh); object-fit: cover; display: block; background: #2c2527; }
@@ -150,8 +150,24 @@ function tick() {  // the playing row's line and time, counted here between CDRa
   }
 }
 
+// an image fetched and decoded off screen: swapping it in then costs nothing (a Chromecast decodes slowly)
+const decoded = url => { if (!url) return Promise.resolve(); const i = new Image(); i.src = url; return i.decode().catch(() => {}); };
+let pending = null;
+
 function show(m) {
   heard = Date.now();
+  const newShelf = m.strip !== undefined && m.strip !== shelf;
+  const newCover = m.album && (m.cover || "") !== $("cover").dataset.src;
+  if (newShelf || newCover) {  // the new album shows once its pictures are ready, shelf, cover and rise together
+    const job = pending = Promise.all([newShelf && decoded(m.strip), newCover && decoded(m.cover)])
+      .then(() => { if (pending === job) { pending = null; apply(m); } });
+    return;
+  }
+  if (!pending) apply(m);  // a heartbeat while pictures load waits for them (the newer message is applied then)
+  else pending.then(() => { if (!pending) apply(m); });
+}
+
+function apply(m) {
   const prev = now && now.state, standing = s => s === "playing" || s === "paused";
   const albumChanged = !now || now.id !== m.id;
   now = m; since = Date.now();
