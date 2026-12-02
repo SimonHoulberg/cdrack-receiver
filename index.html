@@ -192,7 +192,9 @@ function setShelf(m) {
   for (const id of parts) $(id).style.backgroundImage = `url("${m.strip}")`;
   $("left").style.backgroundPositionX = `${ax - end}px`;   // the shelf up to the album's own spine
   $("right").style.backgroundPositionX = `${-end}px`;      // the rest, after the standing album
-  $("whole").style.backgroundPositionX = `${mid - (m.x + m.sw / 2) * k}px`;  // no album: its spine in the middle
+  // no album: its spine in the middle, but the shelf never starts right of the screen's edge (the first albums)
+  const right = m.w ? Math.min(0, 1920 - m.w * k) : -Infinity;  // nor end left of the right edge (the last albums)
+  $("whole").style.backgroundPositionX = `${Math.max(right, Math.min(0, mid - (m.x + m.sw / 2) * k))}px`;
   Object.assign($("lift").style, { left: `${mid - m.sw * k / 2}px`, width: `${m.sw * k}px`, backgroundPositionX: `${-m.x * k}px` });
   Object.assign($("hole").style, { left: `${mid - m.sw * k / 2}px`, width: `${m.sw * k}px` });  // its empty place
 }
