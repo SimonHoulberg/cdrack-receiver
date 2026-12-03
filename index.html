@@ -286,7 +286,8 @@ function quizShow(m) {
   const cover = keep && !newSong ? keep : el("div.qcover", null, el("img", {id: "qblur", alt: ""}), el("img", {id: "qcover", alt: ""}));
   cover.querySelector(".when")?.remove();
   cover.querySelector(".count")?.remove();
-  if (q.phase === "countdown") cover.append(el("div.count", null, el("span.n", null, String(q.count)), el("small", null, "Get ready")));
+  if (q.phase === "countdown") cover.append(q.preparing ? el("div.count", null, el("small", null, "Preparing next song"))
+    : el("div.count", null, el("span.n", null, String(q.count)), el("small", null, "Get ready")));
   if (q.note) cover.append(el("div.count", null, el("small", null, q.note)));  // "Error fetching song, skipping"
   const when = (q.reveal || {}).cover;
   if (!rev && shown.blur && !shown.cover && when != null) cover.append(el("span.when", null, ""));
